@@ -5,6 +5,7 @@ import ProgressBar from '../components/ProgressBar';
 import { tokenize } from '../lib/tokenize';
 import { hiddenAt, hideOrder, newSeed } from '../lib/order';
 import type { Mode, SavedVerse } from '../lib/storage';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   verse: SavedVerse;
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export default function Practice({ verse, onUpdate, onExit }: Props) {
+  const { t } = useI18n();
   const tokens = useMemo(() => tokenize(verse.text), [verse.text]);
   const order = useMemo(() => hideOrder(tokens.length, verse.seed), [tokens.length, verse.seed]);
   const total = tokens.length;
@@ -43,9 +45,12 @@ export default function Practice({ verse, onUpdate, onExit }: Props) {
     <div className="practice">
       <div className="practice-head">
         <button className="link" onClick={onExit}>
-          ← My verses
+          {t('practice.back')}
         </button>
-        <h1>{verse.ref}</h1>
+        <h1>
+          {verse.ref}
+          {verse.version && <span className="version-tag">{verse.version}</span>}
+        </h1>
         <div className="mode-toggle" role="tablist">
           {(['read', 'type'] as Mode[]).map((m) => (
             <button
@@ -55,7 +60,7 @@ export default function Practice({ verse, onUpdate, onExit }: Props) {
               className={verse.mode === m ? 'active' : ''}
               onClick={() => onUpdate({ mode: m })}
             >
-              {m === 'read' ? '📖 Read' : '⌨️ Type'}
+              {m === 'read' ? `📖 ${t('mode.read')}` : `⌨️ ${t('mode.type')}`}
             </button>
           ))}
         </div>
@@ -64,18 +69,18 @@ export default function Practice({ verse, onUpdate, onExit }: Props) {
       <div className="stage-row">
         <ProgressBar value={stage} max={total} />
         <span className="muted small">
-          {stage} / {total} hidden
+          {t('practice.hidden', { s: stage, t: total })}
         </span>
-        <button className="link" onClick={() => restart()} title="Start over with a new random order">
-          restart
+        <button className="link" onClick={() => restart()} title={t('practice.restartTitle')}>
+          {t('practice.restart')}
         </button>
       </div>
 
       {done ? (
         <div className="done">
-          <h2>You breathe it. 🙌</h2>
+          <h2>{t('done.title')}</h2>
           <p className="muted">
-            You've gone through {verse.ref} {total + 1} times, recalling more each pass.
+            {t('done.body', { ref: verse.ref, n: total + 1 })}
           </p>
           <div className="controls">
             <button
@@ -85,16 +90,16 @@ export default function Practice({ verse, onUpdate, onExit }: Props) {
                 onUpdate({ stage: total });
               }}
             >
-              Recite once more (all hidden)
+              {t('done.again')}
             </button>
             <button className="btn" onClick={() => restart(verse.mode === 'read' ? 'type' : 'read')}>
-              Try {verse.mode === 'read' ? 'Type' : 'Read'} mode
+              {verse.mode === 'read' ? t('done.tryType') : t('done.tryRead')}
             </button>
             <button className="btn" onClick={() => restart()}>
-              Start over
+              {t('done.over')}
             </button>
             <button className="btn" onClick={onExit}>
-              My verses
+              {t('done.home')}
             </button>
           </div>
         </div>
@@ -112,7 +117,7 @@ export default function Practice({ verse, onUpdate, onExit }: Props) {
           }}
         />
       )}
-      {verse.translation === 'kjv' && <p className="attribution muted small">King James Version (public domain)</p>}
+      {verse.translation === 'kjv' && <p className="attribution muted small">{t('attr.kjv')}</p>}
     </div>
   );
 }

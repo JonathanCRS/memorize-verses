@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { BOOKS } from '../data/books';
 import { newSeed } from '../lib/order';
 import type { SavedVerse } from '../lib/storage';
+import { cleanPaste } from '../lib/cleanPaste';
+import { useI18n } from '../lib/i18n';
 
 const cache = new Map<string, Promise<string[][]>>();
 function loadBook(slug: string): Promise<string[][]> {
@@ -16,11 +18,14 @@ function loadBook(slug: string): Promise<string[][]> {
   return cache.get(slug)!;
 }
 
-function makeVerse(ref: string, text: string, translation: SavedVerse['translation']): SavedVerse {
+const COMMON_VERSIONS = ['TB', 'TB2', 'BIS', 'FAYH', 'AYT', 'TL', 'NIV', 'ESV', 'NLT', 'NKJV', 'NASB', 'CSB', 'MSG', 'KJV'];
+
+function makeVerse(ref: string, text: string, translation: SavedVerse['translation'], version: string): SavedVerse {
   return {
     id: crypto.randomUUID(),
     ref,
     translation,
+    version,
     text,
     mode: 'read',
     seed: newSeed(),
@@ -36,19 +41,21 @@ interface Props {
 }
 
 export default function VersePicker({ onAdd, onCancel }: Props) {
-  const [tab, setTab] = useState<'kjv' | 'custom'>('kjv');
+  const { t, lang } = useI18n();
+  // Indonesian users most likely want TB, which has to be pasted in.
+  const [tab, setTab] = useState<'kjv' | 'custom'>(lang === 'id' ? 'custom' : 'kjv');
   return (
     <section className="picker">
       <div className="tabs">
         <button className={tab === 'kjv' ? 'active' : ''} onClick={() => setTab('kjv')}>
-          KJV Bible
+          {t('picker.kjv')}
         </button>
         <button className={tab === 'custom' ? 'active' : ''} onClick={() => setTab('custom')}>
-          Paste your own
+          {t('picker.paste')}
         </button>
         {onCancel && (
           <button className="link" onClick={onCancel}>
-            cancel
+            {t('picker.cancel')}
           </button>
         )}
       </div>
@@ -58,6 +65,7 @@ export default function VersePicker({ onAdd, onCancel }: Props) {
 }
 
 function KjvPicker({ onAdd }: { onAdd: (v: SavedVerse) => void }) {
+  const { t } = useI18n();
   const [bookIdx, setBookIdx] = useState(42); // John
   const [chapter, setChapter] = useState(3);
   const [start, setStart] = useState(16);
@@ -92,7 +100,7 @@ function KjvPicker({ onAdd }: { onAdd: (v: SavedVerse) => void }) {
     <div className="picker-body">
       <div className="picker-row">
         <label>
-          Book
+          {t('picker.book')}
           <select
             value={bookIdx}
             onChange={(e) => {
@@ -110,7 +118,7 @@ function KjvPicker({ onAdd }: { onAdd: (v: SavedVerse) => void }) {
           </select>
         </label>
         <label>
-          Chapter
+          {t('picker.chapter')}
           <select
             value={chapter}
             onChange={(e) => {
@@ -125,7 +133,7 @@ function KjvPicker({ onAdd }: { onAdd: (v: SavedVerse) => void }) {
           </select>
         </label>
         <label>
-          From verse
+          {t('picker.from')}
           <select
             value={start}
             onChange={(e) => {
@@ -140,7 +148,7 @@ function KjvPicker({ onAdd }: { onAdd: (v: SavedVerse) => void }) {
           </select>
         </label>
         <label>
-          To verse
+          {t('picker.to')}
           <select value={end} onChange={(e) => setEnd(+e.target.value)}>
             {range(verseCount)
               .filter((n) => n >= start)
@@ -152,38 +160,83 @@ function KjvPicker({ onAdd }: { onAdd: (v: SavedVerse) => void }) {
       </div>
       <div className="preview">
         <div className="muted">{ref} (KJV)</div>
-        {error ? <p className="danger">{error}</p> : <p>{text || 'Loading…'}</p>}
+        {error ? <p className="danger">{error}</p> : <p>{text || t('picker.loading')}</p>}
       </div>
-      <button className="btn primary" disabled={!text} onClick={() => onAdd(makeVerse(ref, text, 'kjv'))}>
-        Start memorizing
+      <button className="btn primary" disabled={!text} onClick={() => onAdd(makeVerse(ref, text, 'kjv', 'KJV'))}>
+        {t('picker.start')}
       </button>
     </div>
   );
 }
 
 function CustomPicker({ onAdd }: { onAdd: (v: SavedVerse) => void }) {
-  const [ref, setRef] = useState('');
-  const [text, setText] = useState('');
-  const clean = text.replace(/\s+/g, ' ').trim();
+  const { t } = useI18n();
+  const [raw, setRaw] = useState('');
+  const [doClean, setDoClean] = useState(true);
+  // Reference and translation are filled in from the paste until the user edits them.
+  const [refInput, setRefInput] = useState<string | null>(null);
+  const [versionInput, setVersionInput] = useState<string | null>(null);
+
+  const cleaned = useMemo(() => cleanPaste(raw), [raw]);
+  const text = doClean ? cleaned.text : raw.replace(/\s+/g, ' ').trim();
+  const ref = refInput ?? cleaned.ref ?? '';
+  const version = versionInput ?? cleaned.version ?? '';
+  const removed = cleaned.verseNumbers + cleaned.footnotes;
+
   return (
     <div className="picker-body">
-      <p className="muted small">
-        Use any translation you own (e.g. NIV, ESV, TB). The text stays in your browser only.
-      </p>
+      <p className="muted small">{t('paste.help')}</p>
       <label>
-        Reference
-        <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="e.g. Yohanes 3:16 (TB)" />
+        {t('paste.text')}
+        <textarea
+          value={raw}
+          onChange={(e) => setRaw(e.target.value)}
+          rows={5}
+          placeholder={t('paste.textPlaceholder')}
+          autoFocus
+        />
       </label>
-      <label>
-        Verse text
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder="Paste the verse here…" />
-      </label>
+      <div className="paste-meta">
+        <label>
+          {t('paste.ref')}
+          <input value={ref} onChange={(e) => setRefInput(e.target.value)} placeholder={t('paste.refPlaceholder')} />
+        </label>
+        <label>
+          {t('paste.version')}
+          <input
+            value={version}
+            onChange={(e) => setVersionInput(e.target.value.toUpperCase())}
+            placeholder={t('paste.versionPlaceholder')}
+            list="common-versions"
+          />
+          <datalist id="common-versions">
+            {COMMON_VERSIONS.map((v) => (
+              <option key={v} value={v} />
+            ))}
+          </datalist>
+        </label>
+      </div>
+      {raw.trim() && (
+        <>
+          <label className="checkbox">
+            <input type="checkbox" checked={doClean} onChange={(e) => setDoClean(e.target.checked)} />
+            {t('paste.clean')}
+            {doClean && removed > 0 && (
+              <span className="muted"> {t('paste.cleaned', { n: cleaned.verseNumbers, f: cleaned.footnotes })}</span>
+            )}
+          </label>
+          <div className="preview">
+            <div className="muted">{t('paste.preview')}</div>
+            <p>{text}</p>
+          </div>
+        </>
+      )}
       <button
         className="btn primary"
-        disabled={!clean || !ref.trim()}
-        onClick={() => onAdd(makeVerse(ref.trim(), clean, 'custom'))}
+        disabled={!text || !ref.trim()}
+        onClick={() => onAdd(makeVerse(ref.trim(), text, 'custom', version.trim()))}
       >
-        Start memorizing
+        {t('picker.start')}
       </button>
     </div>
   );

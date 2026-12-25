@@ -3,6 +3,7 @@ import MaskedPassage from './MaskedPassage';
 import { PeekButton } from './ReadMode';
 import { wordsMatch } from '../lib/normalize';
 import type { Token } from '../lib/tokenize';
+import { useI18n } from '../lib/i18n';
 
 const isAlnum = (c: string) => /[\p{L}\p{N}]/u.test(c);
 const alnum = (s: string) => Array.from(s).filter(isAlnum);
@@ -19,6 +20,7 @@ interface Props {
  * Case, apostrophes and punctuation are ignored when comparing.
  */
 export default function TypeMode({ tokens, hidden, stage, onComplete }: Props) {
+  const { t } = useI18n();
   const [value, setValue] = useState('');
   const [mistakes, setMistakes] = useState(0);
   const [peek, setPeek] = useState(false);
@@ -70,10 +72,10 @@ export default function TypeMode({ tokens, hidden, stage, onComplete }: Props) {
 
   const hint =
     stage === 0
-      ? 'Type the whole verse.'
+      ? t('type.hint0')
       : stage === tokens.length
-        ? 'Every word is gone. Type it from memory.'
-        : 'Type the whole verse, including the blanks.';
+        ? t('type.hintAll')
+        : t('type.hint');
 
   return (
     <div className="mode">
@@ -99,7 +101,7 @@ export default function TypeMode({ tokens, hidden, stage, onComplete }: Props) {
             ))}
           </p>
         )}
-        {!focused && <div className="focus-hint">Click here to type</div>}
+        {!focused && <div className="focus-hint">{t('type.focus')}</div>}
         <input
           ref={inputRef}
           className="hidden-input"
@@ -111,7 +113,7 @@ export default function TypeMode({ tokens, hidden, stage, onComplete }: Props) {
           autoCorrect="off"
           autoComplete="off"
           spellCheck={false}
-          aria-label="Type the verse"
+          aria-label={t('type.aria')}
         />
       </div>
       <div className="controls">
@@ -128,12 +130,12 @@ export default function TypeMode({ tokens, hidden, stage, onComplete }: Props) {
             inputRef.current?.focus();
           }}
         >
-          ↺ Retype
+          {t('type.retype')}
         </button>
       </div>
       <p className="keys muted small">
-        Mistakes this round: <span className={mistakes ? 'danger' : ''}>{mistakes}</span> · case and
-        punctuation are ignored
+        {t('type.mistakes')} <span className={mistakes ? 'danger' : ''}>{mistakes}</span> ·{' '}
+        {t('type.ignored')}
       </p>
     </div>
   );

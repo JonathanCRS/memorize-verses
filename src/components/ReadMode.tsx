@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import MaskedPassage from './MaskedPassage';
 import type { Token } from '../lib/tokenize';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   tokens: Token[];
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export default function ReadMode({ tokens, hidden, stage, onNext, onBack }: Props) {
+  const { t } = useI18n();
   const [peek, setPeek] = useState(false);
   const total = tokens.length;
 
@@ -40,10 +42,10 @@ export default function ReadMode({ tokens, hidden, stage, onNext, onBack }: Prop
 
   const hint =
     stage === 0
-      ? 'Read the whole verse out loud.'
+      ? t('read.hint0')
       : stage === total
-        ? 'Every word is gone. Recite it from memory.'
-        : 'Read it out loud, filling in the blanks from memory.';
+        ? t('read.hintAll')
+        : t('read.hint');
 
   return (
     <div className="mode">
@@ -51,19 +53,20 @@ export default function ReadMode({ tokens, hidden, stage, onNext, onBack }: Prop
       <MaskedPassage tokens={tokens} hidden={hidden} peek={peek} />
       <div className="controls">
         <button className="btn" onClick={onBack} disabled={stage === 0}>
-          ← Back
+          {t('read.back')}
         </button>
         <PeekButton onChange={setPeek} />
         <button className="btn primary" onClick={onNext}>
-          {stage === total ? 'I said it ✓' : 'Next →'}
+          {stage === total ? t('read.said') : t('read.next')}
         </button>
       </div>
-      <p className="keys muted small">Space / → next · ← back · hold P to peek</p>
+      <p className="keys muted small">{t('read.keys')}</p>
     </div>
   );
 }
 
 export function PeekButton({ onChange }: { onChange: (on: boolean) => void }) {
+  const { t } = useI18n();
   return (
     <button
       className="btn"
@@ -72,9 +75,9 @@ export function PeekButton({ onChange }: { onChange: (on: boolean) => void }) {
       onPointerLeave={() => onChange(false)}
       onPointerCancel={() => onChange(false)}
       onContextMenu={(e) => e.preventDefault()}
-      title="Hold to see the full verse"
+      title={t('peek.title')}
     >
-      👁 Hold to peek
+      {t('peek.label')}
     </button>
   );
 }

@@ -3,6 +3,7 @@ import VersePicker from '../components/VersePicker';
 import ProgressBar from '../components/ProgressBar';
 import { tokenize } from '../lib/tokenize';
 import type { SavedVerse } from '../lib/storage';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   verses: SavedVerse[];
@@ -12,29 +13,27 @@ interface Props {
 }
 
 export default function Home({ verses, onAdd, onOpen, onDelete }: Props) {
+  const { t } = useI18n();
   const [picking, setPicking] = useState(verses.length === 0);
 
   return (
     <div className="home">
       <section className="intro">
-        <h1>Memorize scripture one word at a time.</h1>
-        <p>
-          Read the verse. One word disappears. Read it again, letting your memory fill the gap.
-          Keep going until every word is gone and you can recite it by heart.
-        </p>
+        <h1>{t('home.title')}</h1>
+        <p>{t('home.intro')}</p>
       </section>
 
       {picking ? (
         <VersePicker onAdd={onAdd} onCancel={verses.length ? () => setPicking(false) : undefined} />
       ) : (
         <button className="btn primary" onClick={() => setPicking(true)}>
-          + Add a verse
+          {t('home.add')}
         </button>
       )}
 
       {verses.length > 0 && (
         <section className="verse-list">
-          <h2>My verses</h2>
+          <h2>{t('home.myVerses')}</h2>
           {verses.map((v) => {
             const total = tokenize(v.text).length;
             return (
@@ -42,26 +41,26 @@ export default function Home({ verses, onAdd, onOpen, onDelete }: Props) {
                 <div className="verse-card-head">
                   <strong>
                     {v.ref}
-                    {v.masteredAt && <span className="badge">✓ mastered</span>}
+                    {v.masteredAt && <span className="badge">{t('home.mastered')}</span>}
                   </strong>
                   <span className="muted">
-                    {v.translation === 'kjv' ? 'KJV' : 'Custom'} · {v.mode}
+                    {v.version || t('version.custom')} · {t(v.mode === 'read' ? 'mode.read' : 'mode.type')}
                   </span>
                 </div>
                 <p className="verse-preview">{v.text}</p>
                 <ProgressBar value={v.stage} max={total} />
                 <div className="verse-card-foot">
                   <span className="muted">
-                    {v.stage} / {total} words hidden
+                    {t('home.hidden', { s: v.stage, t: total })}
                   </span>
                   <button
                     className="link danger"
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (confirm(`Remove ${v.ref}?`)) onDelete(v.id);
+                      if (confirm(t('home.confirmRemove', { ref: v.ref }))) onDelete(v.id);
                     }}
                   >
-                    remove
+                    {t('home.remove')}
                   </button>
                 </div>
               </div>
